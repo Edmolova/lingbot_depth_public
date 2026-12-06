@@ -48,6 +48,29 @@
   `min_component_px`（默认 20，剔除小连通碎片）；实现为 logits→sigmoid→阈值 + 连通域过滤。
 
 
+## 2c. 工具位姿与朝向逻辑（为什么 tool 指向目标）
+
+「tool 指向目标」由**位置**与**朝向**共同定义：
+
+- **位置（原点=裂缝中心线点）**：`waypoints` 是裂缝 mask 骨架按去畸变深度反投影得的**相机系 3D 中心线点**；
+  `compute_tool_poses` 把工具原点放在每个 waypoint，针尖即沿裂缝中心线走。
+- **朝向（Z 轴=表面法线）**：`estimate_surface_normals` 由深度梯度得法线（远离相机、指向材料内，z+）；
+  `compute_tool_poses` 令 **工具 Z = `tool_z_sign` × 法线**、X=沿缝切线、Y=Z×X，再转 ZYX RPY。
+  于是**针轴对准板面法线**（垂直扎入），而不是斜拖。
+- **变换到基座**：`poses_cam → T_base_from_camera @ poses_cam`（`T_base_from_camera = base←wrist(FK) @ wrist←camera(手眼)`）；
+  控制器已 `set_tcf`，`ServoCart/movel` 按 **TCP** 解释，与「针尖 TCP 目标」一致。
+
+**三个可配旋钮（`config/online_glue.yaml`）**：
+| 配置 | 默认 | 作用 |
+|---|---|---|
+| `planning.tool_z_sign` | `1.0` | 针轴相对法线符号：+1=针轴沿法线(指向材料内)；若自定义 TCF 使针轴为法兰 −Z 则设 −1 |
+| `planning.needle_standoff_mm` | `1.0` | 针尖沿法线反向（朝相机侧）抬升的留隙，>0 不硬接触槽底；仅在有法线时生效 |
+| `execution.normal_macro_smooth_sigma` | `15.0` | 法线前对深度做大尺度平滑，滤除缝内凹槽高频，使针轴近似垂直板面 |
+
+**TCF 旋转可自定义**：手眼是 wrist↔camera（与 TCF 无关），下发的是目标 TCP 位姿；只要自定义 TCF 满足
+「针尖=TCF 原点、针轴=TCF 的 ±Z（与 `tool_z_sign` 一致）」，最终针即到位。标定时须核对这两点。
+
+
 ## 3. 体积输出（注胶量）
 
 - 残差模型（`residual_model.enabled`，默认 true）在去畸变帧上输出物理 `R(mm)` 与 `V(mm³)`；
