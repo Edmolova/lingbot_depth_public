@@ -1,0 +1,38 @@
+# ============================================================
+# 统一裂缝深度数据集（Step 2）
+#
+# 将细裂缝(2D+3D PLY) 与 粗裂缝(xemanew 点云/深度) 合并到同一目录/格式：
+#   <split>/{rgb,seg,depth,residual_mm,residual_norm}
+# 每样本记录 source/scene/scale_mm，供尺度归一化训练（R = s·r）。
+# ============================================================
+
+fine:
+  crack_manifest: "./data_root/datasets/crack_dataset/dataset_manifest.yaml"
+  ply_summary: "./data_root/results/ply_registration_2d3d/summary.csv"
+  rgb_dir: "./data_root/raw/2D+3D/rgb"
+  mask_dir: "./data_root/raw/2D+3D/mask"
+  depth_dir: "./data_root/raw/2D+3D/depth_metric"
+  height_root: "./data_root/results/ply_registration_2d3d"
+  ply_dir: "./data_root/raw/3D/point"
+  min_depth_corr: 0.8
+  baseline_kernel_px: 15
+  clip_mm: 5.0
+  source: "2d3d"
+
+coarse:
+  crack_manifest: "./data_root/datasets/crack_dataset/dataset_manifest.yaml"
+  prefix: "xemanew"
+  rgb_root: "./data_root/datasets/crack_dataset"
+  ply_dir: "./data_root/datasets/crack_pointclouds/xemanew"
+  clip_mm: 30.0
+  source: "xemanew"
+
+output:
+  root: "./data_root/datasets/crack_depth_unified"
+  clean: true
+  # 每样本 scale 下限（mm，默认）
+  min_scale_mm: 0.001
+  # 按来源的 scale 下限：低于该值视为“几乎无凹陷”，剔除（避免归一化爆炸）
+  min_scale_mm_by_source:
+    2d3d: 0.01
+    xemanew: 0.1

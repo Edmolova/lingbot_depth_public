@@ -1,0 +1,19 @@
+# ============================================================
+# 由统一数据集构造"米制深度"变体（虚拟相机 D0 假设）
+#
+# 目的：细裂缝当前 depth 为伪米制、不含亚毫米沟槽，导致尺度不可观测。
+# 用"统一虚拟相机 + D0"把已测量的残差注入深度通道：
+#     depth_fine = D0 + residual_mm/1000        （沟槽幅度=真实残差，尺度可观）
+# coarse depth 保持真实米制不变。
+# 其余通道（rgb/seg/residual_*）用软链，仅替换 depth，节省空间。
+# 说明：height_mm 已逐像素对齐，K 仅影响横向投影、不改 z 幅度，故此处无需内参。
+# ============================================================
+
+source_root: "./data_root/datasets/crack_depth_unified"
+output_root: "./data_root/datasets/crack_depth_unified_metric"
+# 统一虚拟相机基准距离（米）
+base_depth_m: 1.0
+# fine 来源标识（其 depth 由 residual 构造）
+fine_source: "2d3d"
+# 其余通道是否用软链（省空间）；depth(fine) 总是新写
+link_mode: symlink

@@ -1,0 +1,60 @@
+# ============================================================
+# 【主配置】裂缝深度/体积：尺度归一化 + 统一几何尺度 + 缝内表面约束
+#
+# 相对早期版本的关键设计（均有消融/对照支持，见 docs/crack_depth_scaled_training.md）：
+#   - 输出无量纲剖面 r，物理 R = s·r（尺度归一化表示，细/粗共存）；
+#   - 尺度 s 由深度几何估计器给出（粗真米制/细构造米制，同一估计器，无 GT scale、无 scale_head）；
+#   - 精简前向：只保留 depth_head(+high_res)，去掉 normal/mask/seg 头（输出逐位等价）；
+#   - P1 缝内约束：S 的缝内 TV 平滑 + 分解自洽 |S+R−D|，使 D=S+R 在缝内成立（S 成为"盖子"）。
+#
+# test（GT-free 几何尺度，真实 mm³）：
+#   细 2d3d   VolRel 0.110 / 体积相关 0.984 / 斜率 0.987 / R-MAE 0.043mm
+#   粗 xemanew VolRel 0.090 / 体积相关 0.974 / 斜率 1.079 / R-MAE 1.58mm
+# ============================================================
+
+data:
+  root: ./data_root/datasets/crack_depth_unified_metric
+  resize_long_side: 640
+  augment: true
+
+model:
+  pretrained: ./data_root/models/pretrained/model.pt
+  init_checkpoint: ./data_root/models/checkpoints/crack_depth_decomp/checkpoints/best_model.pt
+  high_res_branch:
+    in_chans: 3
+    out_channels: [256, 128, 64, 32]
+  residual_normalized: true
+  residual_scale: 1.0
+
+training:
+  output: ./data_root/models/checkpoints/crack_depth_scaled_main
+  epochs: 40
+  batch_size: 1
+  lr: 0.0001
+  weight_decay: 0.0001
+  freeze_backbone: true
+  num_workers: 0
+  device: cuda
+
+loss:
+  surface_weight: 1.0
+  smooth_weight: 0.01
+  residual_weight: 2.0
+  bg_weight: 0.5
+  volume_weight: 0.5
+  support_weight: 1.0
+  # P1：S 缝内 TV 平滑 + 分解自洽 |S+R−D|
+  seam_smooth_weight: 0.5
+  seam_cont_weight: 0.2
+
+support_eps_frac: 0.05
+support_eps_mm: 0.01
+
+# 统一几何尺度估计器参数（粗/细共用）
+scale_estimate:
+  percentile: 95
+  degree: 2
+  min_region_px: 20
+  min_healthy_px: 50
+  scale_range_m: [1.0e-5, 0.05]
+  max_baseline_rms_m: 0.05

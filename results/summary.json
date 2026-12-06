@@ -1,0 +1,45 @@
+{
+  "n": 40,
+  "scale_source": "geom",
+  "geom_invalid": 0,
+  "sources": {
+    "2d3d": {
+      "n": 32,
+      "r_mae_mm": 0.04283504802060634,
+      "vol_rel": 0.11008951848236218,
+      "support_iou": 0.416789339389652,
+      "vol_corr": 0.9844615449931614,
+      "vol_slope": 0.9874370025597141,
+      "vol_pred_mm3_median": 895.8309326171875,
+      "vol_gt_mm3_median": 851.7126770019531,
+      "area_mm2_median": 9869.134765625,
+      "mean_depth_mm_median": 0.08529884944500335,
+      "scale_mae_mm": 0.04225044533100787,
+      "scale_logerr": 0.2158870970826077,
+      "scale_gt_mm_median": 0.19869359582662582,
+      "scale_pred_mm_median": 0.16848300743343425,
+      "scale_pred_mm_std": 0.09625384366095331,
+      "scale_corr_gt": 0.96869812128044,
+      "scale_valid_ratio": 1.0
+    },
+    "xemanew": {
+      "n": 8,
+      "r_mae_mm": 1.5790364850545302,
+      "vol_rel": 0.0903448807395478,
+      "support_iou": 0.7074427008628845,
+      "vol_corr": 0.9738800165696897,
+      "vol_slope": 1.0791445089618803,
+      "vol_pred_mm3_median": 64845.8046875,
+      "vol_gt_mm3_median": 67160.984375,
+      "area_mm2_median": 17025.828125,
+      "mean_depth_mm_median": 3.983304170424087,
+      "scale_mae_mm": 0.33525203813395676,
+      "scale_logerr": 0.03793318217928715,
+      "scale_gt_mm_median": 8.818532943725586,
+      "scale_pred_mm_median": 9.068903910422087,
+      "scale_pred_mm_std": 0.10681511736884074,
+      "scale_corr_gt": 0.8778318851773088,
+      "scale_valid_ratio": 1.0
+    }
+  }
+}
