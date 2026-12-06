@@ -36,6 +36,7 @@ scripts/   crack-depth dataset construction, training, evaluation, visualization
 config/    configuration for the unified dataset, metric-depth dataset, and the main model
 results/   reported metrics (summary.json, per_sample.csv) and the training curve
 figures/   qualitative result figures (2D gallery, calibration scatter, 3D profiles)
+docs/      real-robot gluing pipeline and safety-execution notes (Chinese)
 ```
 
 ## Reported results (test split)
