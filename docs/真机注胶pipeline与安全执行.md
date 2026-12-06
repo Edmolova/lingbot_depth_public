@@ -37,6 +37,17 @@
 **手眼 + TCP 的链路**：`T_base_from_camera = wrist_pose · T_wrist_from_camera`；
 运动指令用 TCP 位姿（`set_tool_pose`/`movel` 内部按 TCF 逆推腕部），保证「看的」与「动的」同源。
 
+## 2b. 真机采图与在线分割（2026-12 增强）
+
+- **同帧彩色+深度**：`_acquire_from_camera` 优先 `adapter.read_color()`（同一帧取彩图与深度），
+  避免 `read()`/`read_color()` 各取一帧导致深度与彩色错配；彩色不可用（如单色 xema）时回退灰度。
+  彩色 `rgb_bgr` 会一路传给**残差主模型**（其训练用 RGB），避免「灰度复制成 BGR」的分布偏差。
+- **分割模型缓存**：`_SEG_MODEL_CACHE` 按 `(pretrained, checkpoint, seg_head, device)` 缓存，
+  同一进程内不再每次触发都 `torch.load` ~1.2 GB。
+- **分割后处理可配**：`segmentation.camera.model.threshold`（默认 **0.6**，与论文一致）+
+  `min_component_px`（默认 20，剔除小连通碎片）；实现为 logits→sigmoid→阈值 + 连通域过滤。
+
+
 ## 3. 体积输出（注胶量）
 
 - 残差模型（`residual_model.enabled`，默认 true）在去畸变帧上输出物理 `R(mm)` 与 `V(mm³)`；
@@ -88,14 +99,17 @@
 - 非 dry_run 且 enabled 才 connect；连接失败即中止；
 - 结束/异常 `set_flow(0)` + disable；流量寄存器写入裁剪到满量程。
 
-**G. 回位（本次新增，抬针+上方中转点）**
+**G. 回位（本次新增，抬针+上方中转点 + IK 软检查）**
 - 仅真实臂 + 非 dry_run + 执行 status∈{success} 时执行；
 - 笛卡尔三段（直线、保持拍照位姿态），`return_path="lift-overhead-down"`：
   1. **原地竖直抬针**到 `max(当前Z+return_lift_mm, return_safe_z_mm)`；
   2. **中转高度平移到拍照位 XY 上方**（避免斜穿障碍）；
   3. **竖直下降**到拍照位姿。
-- 若无 TCP 记录仅有 `capture_joints`，回退单段关节 `movej`（`return_path="joint"`）；
-- 失败仅告警，不影响已注入结果；结果字典写 `return_to_capture` / `return_path`。
+- **IK 软检查**（`_soft_ik_ok`）：执行前检查中转点 p2 与终点 p3 可达性
+  （优先适配器 `ik_solvable`，否则底层 `inverse_kinematic`；都无法判断时视为可达、不阻塞）；
+  不可达则「先抬针 → `movej(capture_joints)`」回退，`return_path="lift-joint-fallback"`；
+- 若无 TCP 记录仅有 `capture_joints`，直接单段关节 `movej`（`return_path="joint"`）；
+- 失败仅告警，不影响已注入结果；结果字典写 `return_to_capture` / `return_path` / `ik_reachable`。
 - 配置：`return_to_capture_pose`（默认 false）、`return_lift_mm`（70）、`return_safe_z_mm`（300）。
 
 
@@ -108,7 +122,8 @@
 1. **Modbus 标定未完成**：`flow_max_mm3_s ↔ register` 与使能寄存器需实测（§4）。
 2. **体积为指令量**：无在线流量/称重反馈；建议加注胶前后称重或流量计做闭环校正。
 3. **运行期无板面碰撞检查**：仅离线 COAL 验证；建议在执行前对基座系轨迹做「盒面间隙」检查并纳入 `reject_on_violation`。
-4. **回位可用性**：若操作员拍照位与裂缝距离过远，回位路径可能扫过障碍；建议回位也走「抬针 + 直线上方中转点」而非纯关节插值。
+4. **回位可用性**：已改为「抬针 + 上方中转点」三段笛卡尔，并加 IK 软检查与关节回退（§5G）；
+   仍建议真机首次运行用较低 `vel` 并观察中转点 p2 是否越界。
 5. **手眼/TCP 一致性**：`tcf_source=tcp_calibration` 与 `hand_eye_path` 必须对应同一末端装配；更换针头需重新标定并同步更新两文件。
 
 ## 7. 关键文件索引
