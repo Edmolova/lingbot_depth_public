@@ -88,10 +88,16 @@
 - 非 dry_run 且 enabled 才 connect；连接失败即中止；
 - 结束/异常 `set_flow(0)` + disable；流量寄存器写入裁剪到满量程。
 
-**G. 回位（本次新增）**
-- 仅真实臂 + 非 dry_run + 执行 status∈{success,dry_run} 时执行；
-- 先竖直抬针 `return_lift_mm`（默认 70mm），再关节回 `capture_joints`；失败仅告警，不影响已注入结果；
-- 结果字典写 `return_to_capture: bool`。
+**G. 回位（本次新增，抬针+上方中转点）**
+- 仅真实臂 + 非 dry_run + 执行 status∈{success} 时执行；
+- 笛卡尔三段（直线、保持拍照位姿态），`return_path="lift-overhead-down"`：
+  1. **原地竖直抬针**到 `max(当前Z+return_lift_mm, return_safe_z_mm)`；
+  2. **中转高度平移到拍照位 XY 上方**（避免斜穿障碍）；
+  3. **竖直下降**到拍照位姿。
+- 若无 TCP 记录仅有 `capture_joints`，回退单段关节 `movej`（`return_path="joint"`）；
+- 失败仅告警，不影响已注入结果；结果字典写 `return_to_capture` / `return_path`。
+- 配置：`return_to_capture_pose`（默认 false）、`return_lift_mm`（70）、`return_safe_z_mm`（300）。
+
 
 **H. 落盘 / 追踪**
 - 关节记录（`JointRecorder`，间隔 `joint_record_interval_ms`），计算跟踪误差；
